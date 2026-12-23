@@ -962,10 +962,15 @@ button:hover{
 ===================================================== */
 
 .wallplug{
-    left:1040px;
-    top:100px;
+    left:1180px;
+    top:25px;
     width:180px;
     height:180px;
+}
+
+/* A real wall outlet is mounted in place, not a movable simulator part. */
+.wallplug{
+    cursor:default;
 }
 
 .wallplug-body{
@@ -1237,6 +1242,81 @@ button:hover{
     transform: translate(0, 0);
 }
 
+
+/* =====================================================
+   RESPONSIVE LAYOUT
+===================================================== */
+
+@media (max-width: 900px){
+    body{
+        overflow:auto;
+    }
+
+    header{
+        height:auto;
+        min-height:70px;
+        padding:12px;
+        align-items:flex-start;
+        flex-direction:column;
+        gap:12px;
+    }
+
+    header h1{
+        font-size:18px;
+    }
+
+    .controls{
+        width:100%;
+        flex-wrap:wrap;
+        gap:7px;
+    }
+
+    .controls button{
+        padding:8px 10px;
+        font-size:12px;
+    }
+
+    .status{
+        flex:1 1 150px;
+        min-width:0;
+    }
+
+    .workspace{
+        height:calc(100dvh - 145px);
+        min-height:560px;
+        min-width:1120px;
+        overflow:auto;
+    }
+
+    .manual-overlay{
+        padding:12px;
+    }
+
+    .manual-box{
+        width:min(560px, 100%);
+        max-height:85dvh;
+        padding:22px 18px;
+    }
+}
+
+@media (max-width: 480px){
+    header h1{
+        font-size:16px;
+    }
+
+    .controls button{
+        flex:1 1 auto;
+    }
+
+    .manual-box{
+        font-size:13px;
+    }
+
+    .manual-box h2{
+        font-size:18px;
+    }
+}
+
 </style>
 </head>
 
@@ -1454,7 +1534,7 @@ title="CPU Video">
 class="port usb-port cpu-keyboard-port"
 data-port="cpu-keyboard"
 data-type="usb"
-title="Keyboard USB">
+title="CPU USB Port 1">
 </button>
 
 
@@ -1462,7 +1542,7 @@ title="Keyboard USB">
 class="port usb-port cpu-mouse-port"
 data-port="cpu-mouse"
 data-type="usb"
-title="Mouse USB">
+title="CPU USB Port 2">
 </button>
 
 
@@ -1688,8 +1768,8 @@ Main Power
         3. Rotate Monitor to see back ports.<br>
         4. Connect CPU + Monitor → Multi Plug.<br>
         5. Connect CPU → Monitor video cable.<br>
-        6. Connect Keyboard → CPU.<br>
-        7. Connect Mouse → CPU.<br>
+        6. Connect Keyboard → either available CPU USB port.<br>
+        7. Connect Mouse → either available CPU USB port.<br>
         8. Press the CPU power button to start.<br>
         9. Type password <strong>1234</strong> using Keyboard and press Enter.<br>
         10. <strong>Hold a connected port for 0.7 sec to disconnect.</strong>
@@ -1991,10 +2071,14 @@ function selectPort(port){
         return;
     }
 
-    makeConnection(selectedPort.dataset.port, port.dataset.port);
+    const connected = makeConnection(selectedPort.dataset.port, port.dataset.port);
 
     selectedPort.classList.remove("selected");
     selectedPort = null;
+
+    if(!connected){
+        return;
+    }
 
     drawWires();
     updateAfterConnection();
@@ -2006,12 +2090,39 @@ function selectPort(port){
 ===================================================== */
 
 function makeConnection(portA, portB){
-    connections.forEach((value,key)=>{
-        if(key === portA || key === portB || value === portA || value === portB){
-            connections.delete(key);
-        }
-    });
+    // USB connections must run between a CPU USB socket and a device.
+    // The keyboard and mouse ports must never connect directly to each other.
+    const cpuUsbPorts = ["cpu-keyboard", "cpu-mouse"];
+    const deviceUsbPorts = ["keyboard-usb", "mouse-usb"];
+
+    const aIsCpuUsb = cpuUsbPorts.includes(portA);
+    const bIsCpuUsb = cpuUsbPorts.includes(portB);
+    const aIsDeviceUsb = deviceUsbPorts.includes(portA);
+    const bIsDeviceUsb = deviceUsbPorts.includes(portB);
+
+    const isUsbConnection =
+        aIsCpuUsb || bIsCpuUsb || aIsDeviceUsb || bIsDeviceUsb;
+
+    if(isUsbConnection && !(
+        (aIsCpuUsb && bIsDeviceUsb) ||
+        (bIsCpuUsb && aIsDeviceUsb)
+    )){
+        showError("Connect the Keyboard or Mouse port to a CPU USB port. Keyboard and Mouse cannot connect directly to each other.");
+        return false;
+    }
+
+    // Keep existing cables in place; disconnect them deliberately first.
+    if(isConnected(portA, portB)){
+        return true;
+    }
+
+    if(isPortConnected(portA) || isPortConnected(portB)){
+        showError("One of these ports is already connected. Hold the connected port for 0.7 seconds to disconnect it first.");
+        return false;
+    }
+
     connections.set(portA, portB);
+    return true;
 }
 
 
@@ -2054,12 +2165,20 @@ function isPowerFromMultiPlug(devicePort){
    USB CONNECTION STATUS
 ===================================================== */
 
+// Both CPU USB sockets are interchangeable.
+// The keyboard or mouse can use either available USB socket.
+const CPU_USB_PORTS = ["cpu-keyboard", "cpu-mouse"];
+
+function isDeviceConnectedToCpuUSB(devicePort){
+    return CPU_USB_PORTS.some(cpuPort => isConnected(cpuPort, devicePort));
+}
+
 function isKeyboardConnected(){
-    return isConnected("cpu-keyboard", "keyboard-usb");
+    return isDeviceConnectedToCpuUSB("keyboard-usb");
 }
 
 function isMouseConnected(){
-    return isConnected("cpu-mouse", "mouse-usb");
+    return isDeviceConnectedToCpuUSB("mouse-usb");
 }
 
 
@@ -2490,6 +2609,12 @@ parts.forEach(part=>{
 });
 
 function startDrag(event){
+    // The wall outlet is fixed to the wall: it can provide power,
+    // but it must never move when the user drags the workspace.
+    if(event.currentTarget.id === "wallplug"){
+        return;
+    }
+
     if(
         event.target.classList.contains("port") ||
         event.target.classList.contains("rotate-button") ||
