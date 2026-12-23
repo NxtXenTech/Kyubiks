@@ -1034,33 +1034,75 @@ button:hover{
 }
 
 /* =====================================================
-   INSTRUCTIONS
+   MANUAL MODAL
 ===================================================== */
 
-.instructions{
-    position:absolute;
-
-    left:15px;
-    bottom:15px;
-
-    background:white;
-
-    border:1px solid #cbd5e1;
-    border-radius:9px;
-
-    padding:10px 14px;
-
-    font-size:13px;
-    color:#475569;
-
-    z-index:500;
-
-    box-shadow:
-        0 3px 10px rgba(0,0,0,.08);
+.manual-overlay{
+    position:fixed;
+    inset:0;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    background:rgba(15,23,42,.62);
+    backdrop-filter:blur(3px);
+    z-index:10000;
 }
 
-.instructions strong{
+.manual-overlay.open{
+    display:flex;
+}
+
+.manual-box{
+    position:relative;
+    width:min(560px, 100%);
+    max-height:min(80vh, 680px);
+    overflow-y:auto;
+    background:#fff;
+    color:#475569;
+    border:1px solid #cbd5e1;
+    border-radius:14px;
+    padding:26px;
+    box-shadow:0 20px 60px rgba(0,0,0,.3);
+    line-height:1.55;
+    font-size:14px;
+}
+
+.manual-box h2{
+    margin:0 42px 16px 0;
     color:#111827;
+    font-size:21px;
+}
+
+.manual-box strong{
+    color:#111827;
+}
+
+.manual-close{
+    position:absolute;
+    top:12px;
+    right:12px;
+    width:36px;
+    height:36px;
+    padding:0;
+    border-radius:8px;
+    background:#e5e7eb;
+    color:#111827;
+    font-size:23px;
+    line-height:1;
+}
+
+.manual-close:hover{
+    background:#cbd5e1;
+}
+
+.manual-legend{
+    margin-top:18px;
+    padding-top:14px;
+    border-top:1px solid #e2e8f0;
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px;
 }
 
 /* =====================================================
@@ -1205,6 +1247,8 @@ button:hover{
 <h1>🖥️ Kyubiks Computer Assembly Simulator</h1>
 
 <div class="controls">
+
+<button type="button" onclick="openManual()">📖 Manual</button>
 
 <div class="status">
 
@@ -1631,32 +1675,32 @@ Main Power
      INSTRUCTIONS
 ===================================================== -->
 
-<div class="instructions">
+<div class="manual-overlay" id="manualOverlay" onclick="closeManual()">
+    <div class="manual-box" role="dialog" aria-modal="true" aria-labelledby="manualTitle"
+         onclick="event.stopPropagation()">
+        <button type="button" class="manual-close" aria-label="Close manual"
+                onclick="closeManual()">×</button>
 
-<strong>
-How to connect:
-</strong>
+        <h2 id="manualTitle">📖 How to Connect</h2>
 
-<br>
+        1. Connect Main Power → Multi Plug.<br>
+        2. Rotate CPU to see back ports.<br>
+        3. Rotate Monitor to see back ports.<br>
+        4. Connect CPU + Monitor → Multi Plug.<br>
+        5. Connect CPU → Monitor video cable.<br>
+        6. Connect Keyboard → CPU.<br>
+        7. Connect Mouse → CPU.<br>
+        8. Press the CPU power button to start.<br>
+        9. Type password <strong>1234</strong> using Keyboard and press Enter.<br>
+        10. <strong>Hold a connected port for 0.7 sec to disconnect.</strong>
 
-1. Connect Main Power → Multi Plug.<br>
-2. Rotate CPU to see back ports.<br>
-3. Rotate Monitor to see back ports.<br>
-4. Connect CPU + Monitor → Multi Plug.<br>
-5. Connect CPU → Monitor video cable.<br>
-6. Connect Keyboard → CPU.<br>
-7. Connect Mouse → CPU.<br>
-8. Press the CPU power button to start.<br>
-9. Type password **1234** using Keyboard and press Enter.<br>
-10. <strong>Hold a connected port for 0.7 sec to disconnect.</strong>
-
-<br><br>
-
-🔴 Power &nbsp;
-🔵 Video &nbsp;
-🟡 USB &nbsp;
-🟢 Main Power
-
+        <div class="manual-legend">
+            <span>🔴 Power</span>
+            <span>🔵 Video</span>
+            <span>🟡 USB</span>
+            <span>🟢 Main Power</span>
+        </div>
+    </div>
 </div>
 
 </div>
@@ -2543,6 +2587,25 @@ document.getElementById("cpu").addEventListener("dblclick", event=>{
         event.target.classList.contains("power-button")
     ) return;
     rotateCPU();
+});
+
+
+/* =====================================================
+   MANUAL OPEN / CLOSE
+===================================================== */
+
+function openManual(){
+    document.getElementById("manualOverlay").classList.add("open");
+}
+
+function closeManual(){
+    document.getElementById("manualOverlay").classList.remove("open");
+}
+
+document.addEventListener("keydown", function(event){
+    if(event.key === "Escape"){
+        closeManual();
+    }
 });
 
 
